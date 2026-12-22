@@ -90,6 +90,8 @@ class NueStream(Stream):
                         "id": {"type": ["null", "string"]},
                         "orderProductId": {"type": ["null", "string"]},
                         "transactionAmount": {"type": ["null", "number"]},
+                        "transactionAmountWithoutTax": {"type": ["null", "number"]},
+                        "taxAmount": {"type": ["null", "number"]},
                         "transactionQuantity": {"type": ["null", "number"]},
                         "startDate": {"type": ["null", "string"], "format": "date"},
                         "endDate": {"type": ["null", "string"], "format": "date"},
