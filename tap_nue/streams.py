@@ -12,7 +12,12 @@ OBJECTS = {
     "order_lines": ("OrderProduct", "/async/graphql"),
     "invoices": ("Invoice", "/orders/async/graphql"),
     "invoice_lines": ("InvoiceItem", "/orders/async/graphql"),
+    "credit_memos": ("CreditMemo", "/orders/async/graphql"),
+    "credit_memo_lines": ("CreditMemoItem", "/orders/async/graphql"),
+    "payment_applications": ("PaymentApplication", "/orders/async/graphql"),
 }
+# Lines nest their details, which link each line to the order products it bills.
+DETAILS = {"InvoiceItem": "invoiceItemDetails", "CreditMemoItem": "creditMemoItemDetails"}
 
 
 def field_schema(field):
@@ -79,10 +84,11 @@ class NueStream(Stream):
             properties[key] = field_schema(field)
         if not {"id", "lastModifiedDate"} <= properties.keys():
             raise ValueError(f"Missing identity or replication field in {self.object_name}")
-        if self.object_name == "InvoiceItem" and "invoiceItemDetails" in available:
+        detail_field = DETAILS.get(self.object_name)
+        if detail_field in available:
             # A line can aggregate multiple order products. Keep every link for
             # downstream contract resolution rather than matching by product.
-            properties["invoiceItemDetails"] = {
+            properties[detail_field] = {
                 "type": ["null", "array"],
                 "items": {
                     "type": "object",
@@ -116,7 +122,7 @@ class NueStream(Stream):
             where = "where: {lastModifiedDate: {_gte: " + json.dumps(starting.isoformat()) + "}}, "
         fields = " ".join(
             key + " { " + " ".join(schema["items"]["properties"]) + " }"
-            if key == "invoiceItemDetails"
+            if key in DETAILS.values()
             else key
             for key, schema in self.schema["properties"].items()
         )

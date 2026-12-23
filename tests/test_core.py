@@ -58,13 +58,23 @@ def api(monkeypatch):
             fields = [{"name": f["apiName"]} for f in FIELDS]
             if '__type(name: "InvoiceItem")' in query:
                 fields.append({"name": "invoiceItemDetails"})
+            if '__type(name: "CreditMemoItem")' in query:
+                fields.append({"name": "creditMemoItemDetails"})
             return response({"data": {"__type": {"fields": fields}}})
         object_match = re.search(r"query \{ (\w+)\(", query)
         assert object_match is not None
         obj = object_match[1]
         assert url.endswith(
             "/orders/async/graphql"
-            if obj in {"Customer", "Invoice", "InvoiceItem"}
+            if obj
+            in {
+                "Customer",
+                "Invoice",
+                "InvoiceItem",
+                "CreditMemo",
+                "CreditMemoItem",
+                "PaymentApplication",
+            }
             else "/async/graphql"
         )
         assert "CustomAmount__c" in query
@@ -76,12 +86,13 @@ def api(monkeypatch):
         lower = lower_match[1]
         cursor, limit = map(int, page_match.groups())
         rows = [r for r in ROWS if r["lastModifiedDate"] >= lower.replace("+00:00", "Z")]
-        if obj == "InvoiceItem":
-            assert "invoiceItemDetails { id orderProductId" in query
+        nested = {"InvoiceItem": "invoiceItemDetails", "CreditMemoItem": "creditMemoItemDetails"}
+        if obj in nested:
+            assert nested[obj] + " { id orderProductId" in query
             rows = [
                 {
                     **r,
-                    "invoiceItemDetails": [
+                    nested[obj]: [
                         {
                             "id": "detail-a",
                             "orderProductId": "order-line-a",
@@ -117,6 +128,9 @@ def test_discovery_and_paginated_resume(api, capsys):
         "order_lines",
         "invoices",
         "invoice_lines",
+        "credit_memos",
+        "credit_memo_lines",
+        "payment_applications",
     }
     for stream in catalog["streams"]:
         assert stream["key_properties"] == ["id"]
@@ -125,7 +139,7 @@ def test_discovery_and_paginated_resume(api, capsys):
         assert "MetadataOnly" not in stream["schema"]["properties"]
     tap.sync_all()
     output = messages(capsys)
-    assert len([m for m in output if m["type"] == "SCHEMA"]) == 6
+    assert len([m for m in output if m["type"] == "SCHEMA"]) == 9
     records = [m["record"] for m in output if m["type"] == "RECORD" and m["stream"] == "customers"]
     assert records == ROWS
     invoice_lines = [
@@ -135,6 +149,10 @@ def test_discovery_and_paginated_resume(api, capsys):
         {"id": "detail-a", "orderProductId": "order-line-a", "transactionAmount": 17.5},
         {"id": "detail-b", "orderProductId": "order-line-b", "transactionAmount": 8.25},
     ]
+    memo_lines = [
+        m["record"] for m in output if m["type"] == "RECORD" and m["stream"] == "credit_memo_lines"
+    ]
+    assert memo_lines[0]["creditMemoItemDetails"] == invoice_lines[0]["invoiceItemDetails"]
     invoice_schema = next(
         m["schema"] for m in output if m["type"] == "SCHEMA" and m["stream"] == "invoice_lines"
     )

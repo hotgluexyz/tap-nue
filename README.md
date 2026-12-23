@@ -11,6 +11,13 @@ queries for extraction. Requires Python 3.10.
 | order_lines | OrderProduct | /async/graphql |
 | invoices | Invoice | /orders/async/graphql |
 | invoice_lines | InvoiceItem | /orders/async/graphql |
+| credit_memos | CreditMemo | /orders/async/graphql |
+| credit_memo_lines | CreditMemoItem | /orders/async/graphql |
+| payment_applications | PaymentApplication | /orders/async/graphql |
+
+Invoice and credit memo lines include their nested item details
+(`invoiceItemDetails`, `creditMemoItemDetails`), which link each line to the
+order products it bills or credits.
 
 All streams use `id` as primary key and `lastModifiedDate` for incremental
 replication. Discovery intersects metadata with the endpoint's GraphQL schema:
